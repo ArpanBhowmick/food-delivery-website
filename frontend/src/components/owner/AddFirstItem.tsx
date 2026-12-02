@@ -1,8 +1,6 @@
-import { Plus, UtensilsCrossed } from 'lucide-react';
-import React from 'react'
-import { Button } from '../ui/button';
-import { Link } from 'react-router-dom';
-
+import { ChefHat, Plus } from "lucide-react";
+import { Button } from "../ui/button";
+import { Link } from "react-router-dom";
 
 interface firstItemProps {
   shopId: string;
@@ -10,28 +8,32 @@ interface firstItemProps {
 
 export const AddFirstItem = ({ shopId }: firstItemProps) => {
   return (
-    <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-8 flex flex-col items-center justify-center text-center min-h-[260px]">
-      <div className="w-14 h-14 rounded-full bg-purple-100 flex items-center justify-center mb-4">
-        <UtensilsCrossed className="w-7 h-7 text-[#581c87]" />
+    <div className="rounded-3xl border border-[#e4beb4]/40 bg-[#fffaf8] px-6 py-14 text-center shadow-sm sm:px-10">
+      <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#ffdbd1] text-[#ab2f00]">
+        <ChefHat className="h-8 w-8" />
       </div>
 
-      <h3 className="text-xl font-bold text-slate-900">
-        Add Your Food Item
+      <p className="mt-6 text-[11px] font-semibold uppercase tracking-[0.24em] text-[#71547a]">
+        Menu Inventory
+      </p>
+      <h3 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-[#1b1b21]">
+        Add Your First Menu Item
       </h3>
 
-      <p className="text-sm text-slate-500 mt-2 max-w-sm">
-        Add your first menu item to start showcasing your dishes and accepting
-        customer orders.
+      <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-[#5b4139] sm:text-base">
+        Your menu is empty. Add your first dish to start showcasing your offerings
+        and managing your establishment&apos;s inventory.
       </p>
 
-      <Button asChild className="mt-6 bg-[#581c87] hover:bg-[#4c1775] cursor-pointer">
+      <Button
+        asChild
+        className="mt-8 h-11 rounded-xl bg-[#ab2f00] px-6 text-sm font-semibold text-white shadow-sm hover:bg-[#d53e02] cursor-pointer"
+      >
         <Link to={`/owner/shop/${shopId}/item/add`}>
-          <Plus className="w-4 h-4 mr-2" />
+          <Plus className="h-4 w-4" />
           Add First Menu Item
         </Link>
       </Button>
     </div>
   );
 };
-
-

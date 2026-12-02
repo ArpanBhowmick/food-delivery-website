@@ -5,10 +5,13 @@ import { Order } from "../models/order.model.js";
 import { Shop } from "../models/shop.modal.js";
 import { User } from "../models/user.model.js";
 import type { AuthRequest } from "../types/types.js";
-import { DeliveryAssignment } from "../models/deliveryAssignment.model.js";
-import { getIO } from "../socket/io.js";
+import { handleOrderDeliveryDispatch } from "../services/deliveryAssignment.service.js";
 import { createRazorpayOrder, createRazorpayQr, getRazorpayKeyId } from "../services/razorpay.service.js";
 import { Payment } from "../models/payment.model.js";
+import {
+  calculateParentOrderStatus,
+  isTerminalOrderStatus,
+} from "../util/orderStatus.util.js";
 
 // Defines the expected shape of cart items.
 interface CartItemInput {
@@ -563,190 +566,143 @@ export const updateOrderStatus = async (req: AuthRequest, res: Response) => {
       });
     }
 
-    // Load the requested order.
-    const order = await Order.findById(orderId);
+    const MAX_RETRIES = 3;
+    let updatedOrder: any = null;
+    let targetShopOrder: any = null;
 
-    if (!order) {
-      return res.status(404).json({
-        success: false,
-        message: "Order not found",
-      });
-    }
+    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+      // 1. Reload the latest parent order state.
+      const candidateOrder = await Order.findById(orderId);
 
-    // Find the requested shop order.
-    const shopOrder = order.shopOrders.find(
-      (candidate) => candidate._id.toString() === shopOrderId,
-    );
-
-    if (!shopOrder) {
-      return res.status(404).json({
-        success: false,
-        message: "Shop order not found",
-      });
-    }
-
-    // Verify that the owner manages this shop order.
-    if (shopOrder.owner.toString() !== req.userId) {
-      return res.status(403).json({
-        success: false,
-        message: "You are not authorized to update this shop order",
-      });
-    }
-
-    // Check that the status follows the intended flow.
-    const statusFlow: OwnerOrderStatus[] = [
-      "placed",
-      "preparing",
-      "outForDelivery",
-    ];
-    const currentStatusIndex = statusFlow.indexOf(
-      shopOrder.orderStatus as OwnerOrderStatus,
-    );
-    const nextStatus = status as OwnerOrderStatus;
-    const nextStatusIndex = statusFlow.indexOf(nextStatus);
-
-    if (
-      currentStatusIndex === -1 ||
-      nextStatusIndex !== currentStatusIndex + 1
-    ) {
-      return res.status(400).json({
-        success: false,
-        message:
-          "Order status must follow placed, preparing, and outForDelivery",
-      });
-    }
-
-    // Update the selected shop order's status.
-    shopOrder.orderStatus = nextStatus;
-
-    // Calculate the overall order status from all shop orders.
-    const shopOrderStatuses = order.shopOrders.map(
-      (shopOrder) => shopOrder.orderStatus,
-    );
-
-    if (shopOrderStatuses.every((status) => status === "placed")) {
-      order.orderStatus = "placed";
-    } else if (
-      shopOrderStatuses.every((status) => status === "outForDelivery")
-    ) {
-      order.orderStatus = "outForDelivery";
-    } else if (
-      shopOrderStatuses.every(
-        (status) => status === "preparing" || status === "outForDelivery",
-      )
-    ) {
-      order.orderStatus = "preparing";
-    } else {
-      order.orderStatus = "placed";
-    }
-
-    // Save both the shop order status and overall order status.
-    await order.save();
-
-    if (nextStatus === "outForDelivery") {
-      // Get the shop
-      const shop = await Shop.findById(shopOrder.shop);
-
-      // Check if shop exists
-      if (!shop) {
+      if (!candidateOrder) {
         return res.status(404).json({
           success: false,
-          message: "Shop not found",
+          message: "Order not found",
         });
       }
 
-      // Find delivery boys within 5 km of the shop
-      const nearbyDeliveryBoys = await User.find({
-        role: "deliveryBoy",
-        currentLocation: {
-          $near: {
-            $geometry: shop.location,
-            $maxDistance: 10000,
-          },
-        },
-      }).select("_id currentLocation");
+      // 2. Reject if the parent order is already in a terminal state.
+      if (isTerminalOrderStatus(candidateOrder.orderStatus)) {
+        return res.status(400).json({
+          success: false,
+          message: `Cannot update order in ${candidateOrder.orderStatus} status`,
+        });
+      }
 
-      console.log("SHOP LOCATION:", shop.location);
-      console.log("NEARBY DELIVERY BOYS:", nearbyDeliveryBoys);
-
-      // Get IDs of nearby delivery boys
-      const deliveryBoyIds = nearbyDeliveryBoys.map(
-        (deliveryBoy) => deliveryBoy._id,
+      // 3. Find the requested shop order.
+      const candidateShopOrder = candidateOrder.shopOrders.find(
+        (candidate) => candidate._id.toString() === shopOrderId,
       );
 
-      // Find active orders of nearby delivery boys
-      const activeAssignments = await DeliveryAssignment.aggregate([
+      if (!candidateShopOrder) {
+        return res.status(404).json({
+          success: false,
+          message: "Shop order not found",
+        });
+      }
+
+      // 4. Verify that the owner manages this shop order.
+      if (candidateShopOrder.owner.toString() !== req.userId) {
+        return res.status(403).json({
+          success: false,
+          message: "You are not authorized to update this shop order",
+        });
+      }
+
+      // 5. Reject if the shop order itself is already in a terminal state.
+      if (isTerminalOrderStatus(candidateShopOrder.orderStatus)) {
+        return res.status(400).json({
+          success: false,
+          message: `Cannot update shop order in ${candidateShopOrder.orderStatus} status`,
+        });
+      }
+
+      // 6. Check that the status follows the intended sequential flow.
+      const statusFlow: OwnerOrderStatus[] = [
+        "placed",
+        "preparing",
+        "outForDelivery",
+      ];
+      const currentStatusIndex = statusFlow.indexOf(
+        candidateShopOrder.orderStatus as OwnerOrderStatus,
+      );
+      const requestedNextStatus = status as OwnerOrderStatus;
+      const nextStatusIndex = statusFlow.indexOf(requestedNextStatus);
+
+      if (
+        currentStatusIndex === -1 ||
+        nextStatusIndex !== currentStatusIndex + 1
+      ) {
+        return res.status(400).json({
+          success: false,
+          message:
+            "Order status must follow placed, preparing, and outForDelivery",
+        });
+      }
+
+      // 7. Calculate proposed parent order status from updated sub-orders snapshot.
+      const simulatedShopOrders = candidateOrder.shopOrders.map((candidate) =>
+        candidate._id.toString() === shopOrderId
+          ? { ...candidate, orderStatus: requestedNextStatus }
+          : candidate,
+      );
+      const nextParentStatus = calculateParentOrderStatus(simulatedShopOrders);
+
+      // 8. Atomic compare-and-swap (CAS) matching _id, __v, and exact subdocument status.
+      const currentVersion = candidateOrder.__v;
+      const casResult = await Order.findOneAndUpdate(
         {
-          $match: {
-            assignedTo: { $in: deliveryBoyIds },
-            status: {
-              $in: ["accepted", "pickedUp"],
+          _id: orderId,
+          __v: currentVersion,
+          shopOrders: {
+            $elemMatch: {
+              _id: candidateShopOrder._id,
+              orderStatus: candidateShopOrder.orderStatus,
             },
           },
         },
         {
-          $group: {
-            _id: "$assignedTo",
-            activeOrderCount: {
-              $sum: 1,
-            },
+          $set: {
+            "shopOrders.$.orderStatus": requestedNextStatus,
+            orderStatus: nextParentStatus,
           },
+          $inc: { __v: 1 },
         },
-      ]);
-
-      // Identify delivery boys with 3 or more active orders
-      const deliveryBoysWithThreeOrders = new Set(
-        activeAssignments
-          .filter((assignment) => assignment.activeOrderCount >= 3)
-          .map((assignment) => assignment._id.toString()),
+        { returnDocument: "after" },
       );
 
-      // Keep only eligible delivery boys
-      const eligibleDeliveryBoys = nearbyDeliveryBoys.filter(
-        (deliveryBoy) =>
-          !deliveryBoysWithThreeOrders.has(deliveryBoy._id.toString()),
-      );
+      if (!casResult) {
+        // A concurrent update modified the order; retry if attempts remain.
+        if (attempt < MAX_RETRIES - 1) {
+          continue;
+        }
+        return res.status(409).json({
+          success: false,
+          message: "Concurrent update conflict. Please try again.",
+        });
+      }
 
-      // Create a delivery assignment and broadcast it
-      const deliveryAssignment = await DeliveryAssignment.create({
-        orderId: order._id,
-        shopId: shop._id,
-        shopOrderId: shopOrder._id,
-        assignedTo: null,
-        broadcastedTo: eligibleDeliveryBoys.map((deliveryBoy) => ({
-          deliveryBoy: deliveryBoy._id,
-          status: "notified",
-          notifiedAt: new Date(),
-        })),
-        status: "available",
+      updatedOrder = casResult;
+      targetShopOrder = casResult.shopOrders.find(
+        (candidate) => candidate._id.toString() === shopOrderId,
+      );
+      break;
+    }
+
+    if (!updatedOrder || !targetShopOrder) {
+      return res.status(500).json({
+        success: false,
+        message: "Failed to persist updated order status",
       });
+    }
 
-      const io = getIO();
+    const order = updatedOrder;
+    const shopOrder = targetShopOrder;
+    const nextStatus = status as OwnerOrderStatus;
 
-      for (const deliveryBoy of eligibleDeliveryBoys) {
-        console.log(
-          "ELIGIBLE DELIVERY BOYS:",
-          eligibleDeliveryBoys.map((deliveryBoy) => deliveryBoy._id.toString()),
-        );
-
-        io.to(deliveryBoy._id.toString()).emit("new_delivery_request", {
-          deliveryAssignmentId: deliveryAssignment._id,
-          orderId: order._id,
-          shopOrderId: shopOrder._id,
-
-          shop: {
-            name: shop.name,
-            address: shop.address,
-            location: shop.location,
-          },
-
-          deliveryAddress: order.deliveryAddress,
-
-          items: shopOrder.items,
-
-          itemTotal: shopOrder.itemTotal,
-        });
-      }
+    if (nextStatus === "outForDelivery") {
+      // Delegate delivery dispatching: readiness barrier, combined assignment, or legacy dispatch
+      await handleOrderDeliveryDispatch(order._id, shopOrder._id);
 
       // Return the updated shop order.
       return res.status(200).json({

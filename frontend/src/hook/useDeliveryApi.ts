@@ -27,10 +27,26 @@ const useDeliveryApi = () => {
   };
 
   //   verify pickup code
-  const verifyPickupCode = async (pickupCode: string) => {
-    const response = await axiosPrivate.post("/delivery/verifyPickupCode", {
-      pickupCode,
-    });
+  const verifyPickupCode = async (
+    pickupCode: string,
+    deliveryAssignmentId?: string,
+    shopOrderId?: string
+  ) => {
+    const payload: {
+      pickupCode: string;
+      deliveryAssignmentId?: string;
+      shopOrderId?: string;
+    } = { pickupCode };
+
+    if (deliveryAssignmentId && shopOrderId) {
+      payload.deliveryAssignmentId = deliveryAssignmentId;
+      payload.shopOrderId = shopOrderId;
+    }
+
+    const response = await axiosPrivate.post(
+      "/delivery/verifyPickupCode",
+      payload
+    );
 
     return response.data;
   };

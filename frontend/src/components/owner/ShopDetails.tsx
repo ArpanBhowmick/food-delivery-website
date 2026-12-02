@@ -1,14 +1,20 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
-  Star,
-  Eye,
+  Building2,
+  ChefHat,
+  MapPin,
   Pencil,
-  Trash2,
-  Settings,
   Plus,
+  Search,
+  SearchX,
+  Store,
+  Trash2,
 } from "lucide-react";
 import axios from "axios";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
+import type { AppDispatch, RootState } from "@/store/store";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -19,19 +25,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { useDispatch, useSelector } from "react-redux";
-import type { AppDispatch, RootState } from "@/store/store";
 import RecentOrders from "./RecentOrders";
-import { MenuOverview } from "./MenuOverview";
 import { AddFirstItem } from "./AddFirstItem";
-import { ShopGeneralInfo } from "./ShopInfo";
+import ItemCard from "./ItemCard";
 import { useItemApi } from "@/hook/useItemApi";
 import { useShopApi } from "@/hook/useShopApi";
 import { clearItems, setItems } from "@/store/ItemSlice";
 import { deactivateShop, removeShop } from "@/store/shopSlice";
-import ItemCard from "./ItemCard";
 
 export default function ShopDetails() {
   const [loadingItems, setLoadingItems] = useState(true);
@@ -39,6 +39,9 @@ export default function ShopDetails() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteMessage, setDeleteMessage] = useState<string | null>(null);
+  const [heroImageError, setHeroImageError] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("all");
 
   const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
@@ -82,12 +85,82 @@ export default function ShopDetails() {
     };
   }, [dispatch]);
 
+  const categories = useMemo(() => {
+    const counts = new Map<string, number>();
+
+    for (const item of items) {
+      if (!item.category) continue;
+      counts.set(item.category, (counts.get(item.category) ?? 0) + 1);
+    }
+
+    return Array.from(counts.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([name, count]) => ({ name, count }));
+  }, [items]);
+
+  const filteredItems = useMemo(() => {
+    const query = searchTerm.trim().toLowerCase();
+
+    return items.filter((item) => {
+      const matchesCategory =
+        selectedCategory === "all" || item.category === selectedCategory;
+
+      if (!matchesCategory) return false;
+      if (!query) return true;
+
+      const name = item.name?.toLowerCase() ?? "";
+      const description = item.description?.toLowerCase() ?? "";
+      const category = item.category?.toLowerCase() ?? "";
+
+      return (
+        name.includes(query) ||
+        description.includes(query) ||
+        category.includes(query)
+      );
+    });
+  }, [items, searchTerm, selectedCategory]);
+
   if (loadingItems) {
-    return <div>Loading...</div>;
+    return (
+      <div className="w-full flex-1 bg-[#fbf8ff] px-4 py-8 sm:px-6 lg:px-10">
+        <div className="mx-auto max-w-7xl">
+          <div className="animate-pulse space-y-6">
+            <div className="h-4 w-40 rounded bg-[#eae7ef]" />
+            <div className="h-[340px] rounded-3xl bg-[#efecf5]" />
+            <div className="h-24 rounded-2xl bg-[#f5f2fb]" />
+            <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+              <div className="h-80 rounded-2xl bg-[#f5f2fb]" />
+              <div className="h-80 rounded-2xl bg-[#f5f2fb]" />
+              <div className="h-80 rounded-2xl bg-[#f5f2fb]" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   if (!shop) {
-    return <div>Shop not found</div>;
+    return (
+      <div className="w-full flex-1 bg-[#fbf8ff] px-4 py-8 sm:px-6 lg:px-10">
+        <div className="mx-auto max-w-3xl rounded-2xl border border-[#e4e1ea] bg-white p-10 text-center shadow-sm">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#f5f2fb] text-[#71547a]">
+            <Store className="h-7 w-7" />
+          </div>
+          <h1 className="mt-4 font-serif text-2xl font-semibold text-[#1b1b21]">
+            Shop not found
+          </h1>
+          <p className="mt-2 text-sm text-[#5b4139]">
+            The shop you&apos;re looking for isn&apos;t available in your current session.
+          </p>
+          <Button
+            asChild
+            className="mt-6 h-10 rounded-xl bg-[#ab2f00] px-5 text-sm font-semibold text-white hover:bg-[#d53e02] cursor-pointer"
+          >
+            <Link to="/owner">Back to All Shops</Link>
+          </Button>
+        </div>
+      </div>
+    );
   }
 
   const handleConfirmDelete = async () => {
@@ -124,148 +197,252 @@ export default function ShopDetails() {
     }
   };
 
+  const hasMenuItems = items.length > 0;
+  const hasFilteredItems = filteredItems.length > 0;
+  const showFilterEmpty = hasMenuItems && !hasFilteredItems;
+  const shopImageUrl = shop.image?.url;
+  const locationLabel = [shop.city, shop.state].filter(Boolean).join(", ");
+
   return (
-    <div className="min-h-screen bg-[#F8FAFC] p-8 font-sans text-slate-900">
-      {/* Top Header Section */}
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-4">
+    <div className="w-full flex-1 bg-[#fbf8ff] pb-12 text-[#1b1b21]">
+      <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 pt-6 sm:px-6 sm:pt-8 lg:px-10">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-3">
+            <Link
+              to="/owner"
+              className="inline-flex items-center gap-2 text-sm font-semibold text-[#71547a] transition-colors hover:text-[#ab2f00]"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back to All Shops
+            </Link>
+
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#71547a]">
+              <span>Owner Console</span>
+              <span className="text-[#dbd9e1]">/</span>
+              <span>Establishments</span>
+              <span className="text-[#dbd9e1]">/</span>
+              <span className="text-[#ab2f00]">Shop Details</span>
+            </div>
+          </div>
+
           <Button
             asChild
-            variant="outline"
-            className="flex items-center gap-2 text-slate-600 font-semibold rounded-md border-slate-300"
+            className="h-10 rounded-xl bg-[#ab2f00] px-5 text-sm font-semibold text-white shadow-sm hover:bg-[#d53e02] cursor-pointer"
           >
-            <Link to="/owner">
-              <ArrowLeft className="w-4 h-4" />
-              BACK TO ALL SHOPS
+            <Link to={`/owner/shop/${shop._id}/item/add`}>
+              <Plus className="h-4 w-4" />
+              Add Menu Item
             </Link>
           </Button>
-          <h1 className="text-2xl font-bold tracking-tight uppercase">
-            Welcome to - {shop.name}
-          </h1>
         </div>
-        <div className="text-sm text-slate-500 font-medium">
-          Dynamic date: <span className="text-slate-800">October 26, 2023</span>
-        </div>
-      </div>
 
-      {/* Delete Result Message */}
-      {deleteMessage && (
-        <div className="mb-6 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-700">
-          {deleteMessage}
-        </div>
-      )}
-
-      {/* Hero Image Section */}
-      <div className="relative w-full h-[400px] rounded-xl overflow-hidden mb-6 shadow-sm">
-        {/* Placeholder for the pizza oven image */}
-        <img
-          src={shop.image.url || "/placeholder-shop.jpg"}
-          alt={shop.name}
-          className="w-full h-full object-cover"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
-
-        {/* Overlay Content */}
-        <div className="absolute bottom-0 left-0 w-full p-6 flex justify-between items-end">
-          <div className="text-white">
-            <div className="flex items-center gap-3 mb-2">
-              <h2 className="text-4xl font-bold">{shop.name}</h2>
-              <Badge
-                className={
-                  shop.isActive === false
-                    ? "bg-slate-200 text-slate-600 hover:bg-slate-200 border-none font-semibold px-2 py-0.5"
-                    : "bg-green-200 text-green-800 hover:bg-green-200 border-none font-semibold px-2 py-0.5"
-                }
-              >
-                {shop.isActive === false ? "Inactive" : "Active"}
-              </Badge>
-            </div>
-            <div className="flex items-center gap-2 text-sm font-medium text-gray-200">
-              <span className="flex items-center gap-1 text-white">
-                4.8 <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-              </span>
-              <span>|</span>
-              <span>$24.5k Revenue</span>
-              <span>|</span>
-              <span>1,120 Orders</span>
-            </div>
+        {deleteMessage && (
+          <div
+            role="status"
+            className="rounded-xl border border-[#a1f2b2]/60 bg-[#ebfef0] px-4 py-3 text-sm font-medium text-[#006d2e]"
+          >
+            {deleteMessage}
           </div>
-
-          {/* Action Buttons */}
-          <div className="flex gap-2">
-            <Button
-              variant="secondary"
-              size="icon"
-              className="bg-white hover:bg-slate-100 text-slate-700 cursor-pointer"
-            >
-              <Eye className="w-5 h-5" />
-            </Button>
-            <Button
-              variant="secondary"
-              size="icon"
-              className="bg-white hover:bg-slate-100 text-slate-700 cursor-pointer"
-            >
-              <Pencil className="w-5 h-5" />
-            </Button>
-            <Button
-              variant="secondary"
-              size="icon"
-              onClick={() => {
-                setDeleteError(null);
-                setDeleteDialogOpen(true);
-              }}
-              aria-label={`Delete ${shop.name}`}
-              className="bg-red-100 hover:bg-red-200 text-red-600 cursor-pointer"
-            >
-              <Trash2 className="w-5 h-5" />
-            </Button>
-            <Button
-              variant="secondary"
-              size="icon"
-              className="bg-white hover:bg-slate-100 text-slate-700 cursor-pointer"
-            >
-              <Settings className="w-5 h-5" />
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      {/* Middle Grid Section */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-        {items.length === 0 ? (
-          <AddFirstItem shopId={shop._id} />
-        ) : (
-          <MenuOverview />
         )}
 
-        <ShopGeneralInfo shop={shop} />
+        <section className="overflow-hidden rounded-3xl border border-[#e4e1ea] bg-white shadow-sm">
+          <div className="relative min-h-[320px] sm:min-h-[380px]">
+            {shopImageUrl && !heroImageError ? (
+              <img
+                src={shopImageUrl}
+                alt={shop.name}
+                onError={() => setHeroImageError(true)}
+                className="absolute inset-0 h-full w-full object-cover"
+              />
+            ) : (
+              <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#71547a]/25 via-[#ab2f00]/15 to-[#f5f2fb]">
+                <div className="flex flex-col items-center gap-2 text-[#71547a]">
+                  <Store className="h-16 w-16 opacity-50" />
+                  <span className="text-xs font-semibold uppercase tracking-wider">
+                    Shop image unavailable
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <div className="absolute inset-0 bg-gradient-to-t from-[#1b1b21]/85 via-[#1b1b21]/35 to-[#1b1b21]/10" />
+
+            <div className="absolute inset-x-0 bottom-0 p-5 sm:p-7 lg:p-8">
+              <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+                <div className="max-w-3xl space-y-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge
+                      className={
+                        shop.isActive === false
+                          ? "border-0 bg-[#ffdad6]/95 px-3 py-1 text-[11px] font-semibold text-[#93000a] hover:bg-[#ffdad6]/95"
+                          : "border-0 bg-white/95 px-3 py-1 text-[11px] font-semibold text-[#1c6938] hover:bg-white/95"
+                      }
+                    >
+                      <span
+                        className={`mr-1.5 inline-block h-1.5 w-1.5 rounded-full ${
+                          shop.isActive === false ? "bg-[#ba1a1a]" : "bg-[#1c6938]"
+                        }`}
+                      />
+                      {shop.isActive === false ? "Inactive" : "Active"}
+                    </Badge>
+                    {locationLabel && (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#ffdbd1] backdrop-blur-sm">
+                        <MapPin className="h-3.5 w-3.5" />
+                        {locationLabel}
+                      </span>
+                    )}
+                  </div>
+
+                  <h1 className="font-serif text-4xl font-semibold tracking-tight text-white sm:text-5xl">
+                    {shop.name}
+                  </h1>
+
+                  <div className="flex flex-col gap-2 text-sm text-white/90 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-5 sm:gap-y-2">
+                    <div className="flex items-start gap-2">
+                      <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-[#ffdbd1]" />
+                      <span className="leading-relaxed">
+                        {[shop.address, locationLabel].filter(Boolean).join(", ")}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <ChefHat className="h-4 w-4 shrink-0 text-[#ffdbd1]" />
+                      <span>{items.length} menu item{items.length === 1 ? "" : "s"}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    asChild
+                    variant="outline"
+                    className="h-10 rounded-xl border-white/30 bg-white/10 px-4 text-sm font-semibold text-white backdrop-blur-sm hover:bg-white/20 hover:text-white cursor-pointer"
+                  >
+                    <Link to={`/owner/shop/edit/${shop._id}`}>
+                      <Pencil className="h-4 w-4" />
+                      Edit Details
+                    </Link>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setDeleteError(null);
+                      setDeleteDialogOpen(true);
+                    }}
+                    aria-label={`Delete ${shop.name}`}
+                    className="h-10 rounded-xl border-[#ffdad6]/40 bg-[#ba1a1a]/20 px-4 text-sm font-semibold text-[#ffdad6] backdrop-blur-sm hover:bg-[#ba1a1a]/30 hover:text-white cursor-pointer"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    Delete Shop
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-[#e4e1ea] bg-white p-5 shadow-sm sm:p-6">
+          <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+              <div className="space-y-1">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#71547a]">
+                  Menu Management
+                </p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <h2 className="font-serif text-2xl font-semibold tracking-tight text-[#1b1b21] sm:text-3xl">
+                    Menu Inventory
+                  </h2>
+                  <span className="rounded-full bg-[#f5f2fb] px-2.5 py-1 text-xs font-semibold text-[#71547a]">
+                    {items.length} item{items.length === 1 ? "" : "s"}
+                  </span>
+                </div>
+                <p className="max-w-2xl text-sm leading-relaxed text-[#5b4139]">
+                  Manage the dishes available at this establishment. Search, filter, and keep item details up to date.
+                </p>
+              </div>
+
+              <div className="relative w-full lg:max-w-sm">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#71547a]" />
+                <input
+                  type="text"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder="Search menu items..."
+                  aria-label="Search menu items"
+                  className="h-11 w-full rounded-xl border border-[#e4e1ea] bg-[#fbf8ff] pl-10 pr-4 text-sm text-[#1b1b21] placeholder:text-[#5b4139]/60 focus:border-[#ab2f00]/40 focus:outline-none focus:ring-2 focus:ring-[#ab2f00]/20"
+                />
+              </div>
+            </div>
+
+            {hasMenuItems && (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategory("all")}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                    selectedCategory === "all"
+                      ? "bg-[#ab2f00] text-white shadow-sm"
+                      : "bg-[#f5f2fb] text-[#5b4139] hover:bg-[#efecf5] hover:text-[#1b1b21]"
+                  }`}
+                >
+                  All ({items.length})
+                </button>
+                {categories.map((category) => (
+                  <button
+                    key={category.name}
+                    type="button"
+                    onClick={() => setSelectedCategory(category.name)}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      selectedCategory === category.name
+                        ? "bg-[#ab2f00] text-white shadow-sm"
+                        : "bg-[#f5f2fb] text-[#5b4139] hover:bg-[#efecf5] hover:text-[#1b1b21]"
+                    }`}
+                  >
+                    {category.name} ({category.count})
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="mt-6">
+            {!hasMenuItems ? (
+              <AddFirstItem shopId={shop._id} />
+            ) : showFilterEmpty ? (
+              <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#e4beb4] bg-[#fffaf8] px-6 py-14 text-center">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#ffdbd1]/60 text-[#ab2f00]">
+                  <SearchX className="h-7 w-7" />
+                </div>
+                <h3 className="mt-4 font-serif text-xl font-semibold text-[#1b1b21]">
+                  No matching items found
+                </h3>
+                <p className="mt-2 max-w-md text-sm leading-relaxed text-[#5b4139]">
+                  Try adjusting your search or category filter to see more menu items.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setSearchTerm("");
+                    setSelectedCategory("all");
+                  }}
+                  className="mt-5 h-9 rounded-xl border-[#e4e1ea] bg-white px-4 text-sm font-semibold text-[#1b1b21] hover:bg-[#f5f2fb] cursor-pointer"
+                >
+                  Clear filters
+                </Button>
+              </div>
+            ) : (
+              <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+                {filteredItems.map((item) => (
+                  <ItemCard key={item._id} item={item} shopId={shop._id} />
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        <RecentOrders shopId={shop._id} />
       </div>
-
-      {/* Show only if there are items */}
-      {items.length > 0 && (
-        <>
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-2xl font-bold">Menu Items</h2>
-            <Button
-              asChild
-              className="bg-[#581c87] hover:bg-[#4c1775] cursor-pointer"
-            >
-              <Link to={`/owner/shop/${shop._id}/item/add`}>
-                <Plus className="w-4 h-4 mr-2" />
-                Add Item
-              </Link>
-            </Button>
-          </div>
-
-          <div className="flex flex-col gap-5 mb-8">
-            {items.map((item) => (
-              <ItemCard key={item._id} item={item} shopId={shop._id} />
-            ))}
-          </div>
-        </>
-      )}
-
-      <RecentOrders shopId={shop._id} />
 
       {/* Delete Confirmation Dialog */}
       <Dialog
@@ -277,40 +454,47 @@ export default function ShopDetails() {
           setDeleteDialogOpen(open);
         }}
       >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Delete this shop?</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to continue? If the shop has no order or
-              delivery history, it and its menu items will be permanently
-              deleted. If resolved history exists, the shop will be deactivated
-              to preserve its history. Shops with unresolved orders or delivery
-              assignments cannot be removed.
-            </DialogDescription>
-          </DialogHeader>
+        <DialogContent className="overflow-hidden border-[#e4e1ea] p-0 sm:max-w-md">
+          <div className="p-6">
+            <DialogHeader className="space-y-3 text-left">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#ffdad6]/70 text-[#ba1a1a]">
+                <Trash2 className="h-6 w-6" />
+              </div>
+              <DialogTitle className="font-serif text-2xl font-semibold tracking-tight text-[#1b1b21]">
+                Delete this shop?
+              </DialogTitle>
+              <DialogDescription className="text-sm leading-relaxed text-[#5b4139]">
+                Are you sure you want to continue? If the shop has no order or
+                delivery history, it and its menu items will be permanently
+                deleted. If resolved history exists, the shop will be deactivated
+                to preserve its history. Shops with unresolved orders or delivery
+                assignments cannot be removed.
+              </DialogDescription>
+            </DialogHeader>
 
-          {deleteError && (
-            <p
-              role="alert"
-              className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-600"
-            >
-              {deleteError}
-            </p>
-          )}
+            {deleteError && (
+              <p
+                role="alert"
+                className="mt-4 rounded-xl border border-[#ffdad6] bg-[#fff5f4] px-3 py-2.5 text-sm font-medium text-[#ba1a1a]"
+              >
+                {deleteError}
+              </p>
+            )}
+          </div>
 
-          <DialogFooter>
+          <DialogFooter className="border-t border-[#eae7ef] bg-[#fbf8ff] px-6 py-4 sm:flex-row sm:justify-end sm:space-x-2">
             <Button
               variant="outline"
               onClick={() => setDeleteDialogOpen(false)}
               disabled={isDeleting}
-              className="cursor-pointer"
+              className="h-10 rounded-xl border-[#e4e1ea] bg-white px-4 text-sm font-semibold text-[#1b1b21] hover:bg-[#f5f2fb] cursor-pointer"
             >
               Cancel
             </Button>
             <Button
               onClick={handleConfirmDelete}
               disabled={isDeleting}
-              className="bg-red-600 text-white hover:bg-red-700 cursor-pointer"
+              className="h-10 rounded-xl bg-[#ba1a1a] px-4 text-sm font-semibold text-white hover:bg-[#93000a] cursor-pointer"
             >
               {isDeleting ? "Deleting..." : "Confirm"}
             </Button>

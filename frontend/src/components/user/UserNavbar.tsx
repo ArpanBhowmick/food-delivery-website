@@ -1,6 +1,7 @@
 import { Search, ChevronDown, X } from "lucide-react";
 import { LuCircleUser } from "react-icons/lu";
 import { IoCartOutline } from "react-icons/io5";
+import { MdReceiptLong } from "react-icons/md";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { useSelector } from "react-redux";
@@ -20,6 +21,7 @@ export default function UserNavbar() {
   const [locationOpen, setLocationOpen] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -54,6 +56,31 @@ export default function UserNavbar() {
   );
 
   const logOut = useLogout();
+
+  // Focus search input when pressing '/' shortcut
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "/") return;
+
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+
+      const tagName = target.tagName;
+      const isInput =
+        tagName === "INPUT" ||
+        tagName === "TEXTAREA" ||
+        tagName === "SELECT" ||
+        target.isContentEditable;
+
+      if (isInput) return;
+
+      event.preventDefault();
+      searchInputRef.current?.focus();
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   // Close dropdown if clicked outside
   useEffect(() => {
@@ -109,15 +136,21 @@ export default function UserNavbar() {
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border bg-background">
-      <div className="max-w-[1440px] mx-auto w-full">
-        <div className="flex h-20 items-center justify-between px-4 md:px-8">
+      <div className="max-w-7xl mx-auto w-full">
+        <div className="flex h-20 items-center justify-between px-4 sm:px-6 lg:px-8">
           {/* Left Section: Logo and Location Select */}
-          <div className="flex items-center gap-8">
-            <a href="/" className="flex items-center">
-              <span className="text-4xl font-extrabold tracking-tighter text-[#7e22ce]">
+          <div className="flex items-center gap-6 sm:gap-8">
+            <Link to="/" className="flex items-center gap-2.5 group">
+              {/* Custom Geometric Citrus Z Emblem in Violet and Mango */}
+              <div className="relative w-9 h-9 rounded-xl bg-gradient-to-tr from-[#5b21b6] via-[#6d28d9] to-[#8b5cf6] flex items-center justify-center shadow-md shadow-purple-500/25 ring-2 ring-purple-100">
+                <span className="text-white font-extrabold text-[20px] tracking-tight -rotate-3 select-none">
+                  Z
+                </span>
+              </div>
+              <span className="text-[24px] font-extrabold text-[#1e1b4b] tracking-tight group-hover:text-[#6d28d9] transition-colors">
                 Zest
               </span>
-            </a>
+            </Link>
 
             <button
               className="hidden cursor-pointer items-center gap-1 md:flex"
@@ -144,12 +177,16 @@ export default function UserNavbar() {
                 <Search className="h-5 w-5" />
               </div>
               <input
+                ref={searchInputRef}
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder='Search for "chocolate box"'
-                className="flex h-12 w-full rounded-md border border-input bg-transparent px-3 py-1 pl-12 text-base shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                className="flex h-12 w-full rounded-md border border-input bg-transparent px-3 py-1 pl-12 pr-10 text-base shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               />
+              <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[11px] font-bold px-2 py-0.5 rounded-md bg-[#f3f0ff] text-[#6d28d9] border border-purple-200 pointer-events-none select-none">
+                /
+              </span>
 
               {/* Desktop Search Results */}
               {(searchResults.shops.length > 0 ||
@@ -168,7 +205,7 @@ export default function UserNavbar() {
           </div>
 
           {/* Right Section: Actions */}
-          <div className="flex items-center gap-8">
+          <div className="flex items-center gap-3 sm:gap-4 md:gap-6">
             {/* Mobile search toggle */}
             <button
               className="md:hidden flex flex-col items-center justify-center gap-1 text-[#080808] hover:opacity-80 transition-opacity cursor-pointer"
@@ -185,10 +222,25 @@ export default function UserNavbar() {
             </button>
 
             <Link
-              to="/account"
-              className="hidden md:flex items-center gap-1.5 text-[12px] font-medium text-white bg-[#7E22CE] hover:opacity-90 transition-opacity px-3 py-2.5 rounded-md cursor-pointer"
+              to="/#restaurants-section"
+              onClick={(e) => {
+                const el = document.getElementById("restaurants-section");
+                if (el) {
+                  e.preventDefault();
+                  el.scrollIntoView({ behavior: "smooth" });
+                }
+              }}
+              className="hidden xl:inline-block text-[14px] font-semibold text-slate-600 hover:text-[#6d28d9] px-2 py-1 transition-colors cursor-pointer"
             >
-              My Orders
+              Explore
+            </Link>
+
+            <Link
+              to="/account"
+              className="hidden md:flex items-center gap-1.5 text-[14px] font-semibold text-slate-600 hover:text-[#6d28d9] px-2 py-1 transition-colors cursor-pointer"
+            >
+              <MdReceiptLong className="text-[20px]" />
+              <span className="hidden lg:inline">My Orders</span>
             </Link>
 
             <button
@@ -231,12 +283,13 @@ export default function UserNavbar() {
                       </p>
                     </div>
                     <div className="md:hidden">
-                      <button
-                        className="w-full px-4 py-2.5 text-left text-sm text-foreground hover:bg-muted transition-colors cursor-pointer"
+                      <Link
+                        to="/account"
+                        className="w-full px-4 py-2.5 text-left text-sm text-foreground hover:bg-muted transition-colors cursor-pointer block"
                         onClick={() => setDropdownOpen(false)}
                       >
                         My Orders
-                      </button>
+                      </Link>
                     </div>
                     <button
                       className="w-full px-4 py-2.5 text-left text-sm text-destructive hover:bg-muted transition-colors cursor-pointer"

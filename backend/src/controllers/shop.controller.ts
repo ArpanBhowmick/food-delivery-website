@@ -249,8 +249,8 @@ export const deleteShop = async (req: AuthRequest, res: Response) => {
 
     // Reject while a delivery assignment for this shop is still open.
     const unresolvedAssignment = await DeliveryAssignment.findOne({
-      shopId: shop._id,
-      status: { $in: ["available", "accepted", "pickedUp"] },
+      $or: [{ shopId: shop._id }, { "pickups.shop": shop._id }],
+      status: { $in: ["available", "accepted", "collecting", "pickedUp"] },
     });
 
     if (unresolvedAssignment) {
@@ -267,7 +267,7 @@ export const deleteShop = async (req: AuthRequest, res: Response) => {
     });
 
     const hasAssignmentHistory = await DeliveryAssignment.exists({
-      shopId: shop._id,
+      $or: [{ shopId: shop._id }, { "pickups.shop": shop._id }],
     });
 
     if (hasOrderHistory || hasAssignmentHistory) {
