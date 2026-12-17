@@ -5,16 +5,32 @@ import {
   deleteFromCloudinary,
   uploadToCloudinary,
 } from "../util/cloudinaryUploadAndDel.js";
+import { cleanupUploadedFile } from "../util/cleanupUploadedFile.js";
 import { Shop } from "../models/shop.modal.js";
 import { Item } from "../models/item.modal.js";
 import { Order } from "../models/order.model.js";
 import { DeliveryAssignment } from "../models/deliveryAssignment.model.js";
 import { User } from "../models/user.model.js";
+import {
+  parseAndValidateCategoryTags,
+  validateDescription,
+  validateEditCoordinates,
+  validateEditTextField,
+} from "../validators/shop.validator.js";
 
 // create shop
 export const createShop = async (req: AuthRequest, res: Response) => {
   try {
-    const { name, state, city, address, latitude, longitude } = req.body;
+    const {
+      name,
+      state,
+      city,
+      address,
+      latitude,
+      longitude,
+      description,
+      categoryTags,
+    } = req.body;
 
     if (
       !name ||
@@ -34,6 +50,24 @@ export const createShop = async (req: AuthRequest, res: Response) => {
       return res.status(401).json({
         success: false,
         message: "Unauthorized in shop creation as user id is missing",
+      });
+    }
+
+    const descriptionResult = validateDescription(description);
+    if (descriptionResult.error || descriptionResult.value === undefined) {
+      cleanupUploadedFile(req.file?.path);
+      return res.status(400).json({
+        success: false,
+        message: descriptionResult.error,
+      });
+    }
+
+    const tagsResult = parseAndValidateCategoryTags(categoryTags);
+    if (tagsResult.error || tagsResult.value === undefined) {
+      cleanupUploadedFile(req.file?.path);
+      return res.status(400).json({
+        success: false,
+        message: tagsResult.error,
       });
     }
 
@@ -75,6 +109,8 @@ export const createShop = async (req: AuthRequest, res: Response) => {
       state,
       city,
       address,
+      description: descriptionResult.value,
+      categoryTags: tagsResult.value,
       owner: req.userId,
       location: {
         type: "Point",
@@ -107,14 +143,26 @@ export const createShop = async (req: AuthRequest, res: Response) => {
 // update shop
 
 export const editShop = async (req: AuthRequest, res: Response) => {
+  let uploadedNewPublicId: string | undefined;
+
   try {
     const { shopId } = req.params;
 
-    const { name, state, city, address } = req.body;
+    const {
+      name,
+      state,
+      city,
+      address,
+      description,
+      categoryTags,
+      latitude,
+      longitude,
+    } = req.body;
 
     const shop = await Shop.findById(shopId);
 
     if (!shop) {
+      cleanupUploadedFile(req.file?.path);
       return res.status(404).json({
         success: false,
         message: "Shop not found",
@@ -124,38 +172,194 @@ export const editShop = async (req: AuthRequest, res: Response) => {
     // check ownership
 
     if (shop.owner.toString() !== req.userId) {
+      cleanupUploadedFile(req.file?.path);
       return res.status(403).json({
         success: false,
         message: "Unauthorized in shop update as user id is not the owner",
       });
     }
 
-    // updating text if there is
+    // validate explicitly supplied fields before uploading image
 
-    if (name) shop.name = name;
-    if (state) shop.state = state;
-    if (city) shop.city = city;
-    if (address) shop.address = address;
-
-    // update image if there is & delete  old iamge if exists
-
-    if (req.file) {
-      // Upload new image
-      const uploadedImage = await uploadToCloudinary(req.file.path);
-
-      //  Delete old image
-      if (shop.image) {
-        await deleteFromCloudinary(shop.image.publicId);
+    let validatedName: string | undefined;
+    if (name !== undefined) {
+      const nameResult = validateEditTextField(name, {
+        label: "Restaurant name",
+        minLength: 3,
+        maxLength: 100,
+      });
+      if (nameResult.error || nameResult.value === undefined) {
+        cleanupUploadedFile(req.file?.path);
+        return res.status(400).json({
+          success: false,
+          message: nameResult.error,
+        });
       }
+      validatedName = nameResult.value;
+    }
 
-      // Save new image
+    let validatedState: string | undefined;
+    if (state !== undefined) {
+      const stateResult = validateEditTextField(state, {
+        label: "State",
+        minLength: 1,
+      });
+      if (stateResult.error || stateResult.value === undefined) {
+        cleanupUploadedFile(req.file?.path);
+        return res.status(400).json({
+          success: false,
+          message: stateResult.error,
+        });
+      }
+      validatedState = stateResult.value;
+    }
+
+    let validatedCity: string | undefined;
+    if (city !== undefined) {
+      const cityResult = validateEditTextField(city, {
+        label: "City",
+        minLength: 1,
+      });
+      if (cityResult.error || cityResult.value === undefined) {
+        cleanupUploadedFile(req.file?.path);
+        return res.status(400).json({
+          success: false,
+          message: cityResult.error,
+        });
+      }
+      validatedCity = cityResult.value;
+    }
+
+    let validatedAddress: string | undefined;
+    if (address !== undefined) {
+      const addressResult = validateEditTextField(address, {
+        label: "Address",
+        minLength: 10,
+        maxLength: 300,
+      });
+      if (addressResult.error || addressResult.value === undefined) {
+        cleanupUploadedFile(req.file?.path);
+        return res.status(400).json({
+          success: false,
+          message: addressResult.error,
+        });
+      }
+      validatedAddress = addressResult.value;
+    }
+
+    let validatedDescription: string | undefined;
+    if (description !== undefined) {
+      const descriptionResult = validateDescription(description);
+      if (descriptionResult.error || descriptionResult.value === undefined) {
+        cleanupUploadedFile(req.file?.path);
+        return res.status(400).json({
+          success: false,
+          message: descriptionResult.error,
+        });
+      }
+      validatedDescription = descriptionResult.value;
+    }
+
+    let validatedTags: string[] | undefined;
+    if (categoryTags !== undefined) {
+      const tagsResult = parseAndValidateCategoryTags(categoryTags);
+      if (tagsResult.error || tagsResult.value === undefined) {
+        cleanupUploadedFile(req.file?.path);
+        return res.status(400).json({
+          success: false,
+          message: tagsResult.error,
+        });
+      }
+      validatedTags = tagsResult.value;
+    }
+
+    let validatedCoordinates: [number, number] | undefined;
+    if (latitude !== undefined || longitude !== undefined) {
+      const coordsResult = validateEditCoordinates(latitude, longitude);
+      if (coordsResult.error || !coordsResult.coordinates) {
+        cleanupUploadedFile(req.file?.path);
+        return res.status(400).json({
+          success: false,
+          message: coordsResult.error,
+        });
+      }
+      validatedCoordinates = coordsResult.coordinates;
+    }
+
+    // Prevent duplicate restaurant name + address combinations for the same owner
+    if (validatedName !== undefined || validatedAddress !== undefined) {
+      const nextName = (validatedName ?? shop.name).trim();
+      const nextAddress = (validatedAddress ?? shop.address).trim();
+
+      if (
+        nextName !== shop.name.trim() ||
+        nextAddress !== shop.address.trim()
+      ) {
+        const duplicateShop = await Shop.findOne({
+          owner: shop.owner,
+          name: nextName,
+          address: nextAddress,
+          _id: { $ne: shop._id },
+        });
+
+        if (duplicateShop) {
+          cleanupUploadedFile(req.file?.path);
+          return res.status(409).json({
+            success: false,
+            message:
+              "A restaurant with the same name and address already exists.",
+          });
+        }
+      }
+    }
+
+    const previousImagePublicId = shop.image?.publicId;
+
+    // Upload replacement image only after all validation & duplicate checks pass
+    if (req.file) {
+      const uploadedImage = await uploadToCloudinary(req.file.path);
+      uploadedNewPublicId = uploadedImage.public_id;
+
       shop.image = {
         url: uploadedImage.secure_url,
         publicId: uploadedImage.public_id,
       };
     }
 
+    if (validatedName !== undefined) shop.name = validatedName;
+    if (validatedState !== undefined) shop.state = validatedState;
+    if (validatedCity !== undefined) shop.city = validatedCity;
+    if (validatedAddress !== undefined) shop.address = validatedAddress;
+    if (validatedDescription !== undefined) {
+      shop.description = validatedDescription;
+    }
+    if (validatedTags !== undefined) {
+      shop.categoryTags = validatedTags;
+    }
+    if (validatedCoordinates !== undefined) {
+      shop.location = {
+        type: "Point",
+        coordinates: validatedCoordinates,
+      };
+    }
+
     await shop.save();
+
+    // Delete old Cloudinary asset only after the database save succeeds
+    if (
+      uploadedNewPublicId &&
+      previousImagePublicId &&
+      previousImagePublicId !== uploadedNewPublicId
+    ) {
+      try {
+        await deleteFromCloudinary(previousImagePublicId);
+      } catch (deleteError) {
+        console.error(
+          "Failed to delete previous shop image from Cloudinary:",
+          deleteError,
+        );
+      }
+    }
 
     return res.status(200).json({
       success: true,
@@ -164,6 +368,25 @@ export const editShop = async (req: AuthRequest, res: Response) => {
     });
   } catch (error) {
     console.log(error);
+    cleanupUploadedFile(req.file?.path);
+
+    if (uploadedNewPublicId) {
+      try {
+        await deleteFromCloudinary(uploadedNewPublicId);
+      } catch (rollbackError) {
+        console.error(
+          "Failed to roll back uploaded shop image from Cloudinary:",
+          rollbackError,
+        );
+      }
+    }
+
+    if (error instanceof mongoose.Error.ValidationError) {
+      return res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+    }
 
     return res.status(500).json({
       success: false,

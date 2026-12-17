@@ -23,6 +23,23 @@ const shopSlice = createSlice({
       state.selectedShop = action.payload;
     },
 
+    updateShop: (state, action: PayloadAction<IShop>) => {
+      const updatedShop = action.payload;
+      const index = state.shops.findIndex(
+        (shop) => shop._id === updatedShop._id,
+      );
+
+      if (index !== -1) {
+        state.shops[index] = updatedShop;
+      } else {
+        state.shops.push(updatedShop);
+      }
+
+      if (state.selectedShop?._id === updatedShop._id) {
+        state.selectedShop = updatedShop;
+      }
+    },
+
     removeShop: (state, action: PayloadAction<string>) => {
       state.shops = state.shops.filter((shop) => shop._id !== action.payload);
     },
@@ -49,6 +66,7 @@ const shopSlice = createSlice({
 export const {
   setShops,
   setSelectedShop,
+  updateShop,
   removeShop,
   deactivateShop,
   clearSelectedShop,

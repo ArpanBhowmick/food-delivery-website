@@ -1,11 +1,19 @@
 
+export interface IShopLocation {
+  type: "Point";
+  coordinates: [number, number];
+}
+
 export interface IShop {
   _id: string;
   name: string;
+  description?: string;
+  categoryTags?: string[];
   city: string;
   state: string;
   address: string;
-  image: {
+  location?: IShopLocation;
+  image?: {
     url: string;
     publicId: string;
   };

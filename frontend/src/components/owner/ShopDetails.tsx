@@ -122,11 +122,11 @@ export default function ShopDetails() {
 
   if (loadingItems) {
     return (
-      <div className="w-full flex-1 bg-[#fbf8ff] px-4 py-8 sm:px-6 lg:px-10">
-        <div className="mx-auto max-w-7xl">
-          <div className="animate-pulse space-y-6">
-            <div className="h-4 w-40 rounded bg-[#eae7ef]" />
-            <div className="h-[340px] rounded-3xl bg-[#efecf5]" />
+      <div className="-m-4 min-h-[calc(100%+2rem)] bg-[#fbf8ff] pb-12 sm:-m-6 sm:min-h-[calc(100%+3rem)] lg:-m-8 lg:min-h-[calc(100%+4rem)]">
+        <div className="animate-pulse">
+          <div className="h-12 border-b border-[#e4e1ea] bg-[#f5f2fb]" />
+          <div className="h-72 w-full bg-[#efecf5] lg:h-80" />
+          <div className="mx-auto max-w-7xl space-y-6 px-4 pt-6 sm:px-6 lg:px-8">
             <div className="h-24 rounded-2xl bg-[#f5f2fb]" />
             <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
               <div className="h-80 rounded-2xl bg-[#f5f2fb]" />
@@ -141,7 +141,7 @@ export default function ShopDetails() {
 
   if (!shop) {
     return (
-      <div className="w-full flex-1 bg-[#fbf8ff] px-4 py-8 sm:px-6 lg:px-10">
+      <div className="-m-4 min-h-[calc(100%+2rem)] bg-[#fbf8ff] px-4 py-8 sm:-m-6 sm:min-h-[calc(100%+3rem)] sm:px-6 lg:-m-8 lg:min-h-[calc(100%+4rem)] lg:px-8">
         <div className="mx-auto max-w-3xl rounded-2xl border border-[#e4e1ea] bg-white p-10 text-center shadow-sm">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#f5f2fb] text-[#71547a]">
             <Store className="h-7 w-7" />
@@ -204,38 +204,160 @@ export default function ShopDetails() {
   const locationLabel = [shop.city, shop.state].filter(Boolean).join(", ");
 
   return (
-    <div className="w-full flex-1 bg-[#fbf8ff] pb-12 text-[#1b1b21]">
-      <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 pt-6 sm:px-6 sm:pt-8 lg:px-10">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="space-y-3">
+    <div className="-m-4 min-h-[calc(100%+2rem)] bg-[#fbf8ff] pb-12 text-[#1b1b21] sm:-m-6 sm:min-h-[calc(100%+3rem)] lg:-m-8 lg:min-h-[calc(100%+4rem)]">
+      {/* Compact Top Utility Bar (Stitch-aligned, flush below shared OwnerNavbar) */}
+      <div className="border-b border-[#e4e1ea] bg-[#f5f2fb] px-4 py-3 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
             <Link
               to="/owner"
-              className="inline-flex items-center gap-2 text-sm font-semibold text-[#71547a] transition-colors hover:text-[#ab2f00]"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#71547a] transition-colors hover:text-[#ab2f00]"
             >
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
               Back to All Shops
             </Link>
 
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#71547a]">
+            <span className="text-[#dbd9e1]" aria-hidden="true">
+              |
+            </span>
+
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#71547a]">
               <span>Owner Console</span>
               <span className="text-[#dbd9e1]">/</span>
               <span>Establishments</span>
               <span className="text-[#dbd9e1]">/</span>
               <span className="text-[#ab2f00]">Shop Details</span>
             </div>
+
+            <span className="hidden text-[#dbd9e1] sm:inline" aria-hidden="true">
+              |
+            </span>
+
+            <span className="inline-flex min-w-0 items-center gap-1.5 break-all font-mono text-xs font-bold text-[#1b1b21]">
+              <span
+                className="h-2 w-2 shrink-0 rounded-full bg-[#1c6938]"
+                aria-hidden="true"
+              />
+              SHOP ID · {shop._id}
+            </span>
           </div>
 
-          <Button
-            asChild
-            className="h-10 rounded-xl bg-[#ab2f00] px-5 text-sm font-semibold text-white shadow-sm hover:bg-[#d53e02] cursor-pointer"
-          >
-            <Link to={`/owner/shop/${shop._id}/item/add`}>
-              <Plus className="h-4 w-4" />
-              Add Menu Item
-            </Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              asChild
+              variant="outline"
+              className="h-9 rounded-xl border-[#e4e1ea] bg-white px-3.5 text-xs font-semibold text-[#1b1b21] shadow-xs hover:bg-[#efecf5] cursor-pointer"
+            >
+              <Link to={`/owner/shop/edit/${shop._id}`}>
+                <Pencil className="h-3.5 w-3.5" />
+                Edit Details
+              </Link>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setDeleteError(null);
+                setDeleteDialogOpen(true);
+              }}
+              aria-label={`Delete ${shop.name}`}
+              className="h-9 rounded-xl border-[#ffdad6] bg-[#ffdad6]/50 px-3.5 text-xs font-semibold text-[#93000a] shadow-xs hover:bg-[#ffdad6] cursor-pointer"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Delete Shop
+            </Button>
+            <Button
+              asChild
+              className="h-9 rounded-xl bg-[#ab2f00] px-4 text-xs font-semibold text-white shadow-sm hover:bg-[#d53e02] cursor-pointer"
+            >
+              <Link to={`/owner/shop/${shop._id}/item/add`}>
+                <Plus className="h-3.5 w-3.5" />
+                Add Menu Item
+              </Link>
+            </Button>
+          </div>
         </div>
+      </div>
 
+      {/* Full-Width Editorial Hero Banner (directly beneath utility bar) */}
+      <section className="relative w-full overflow-hidden bg-[#e4e1ea]">
+        <div className="relative flex min-h-[288px] w-full flex-col justify-end md:h-72 lg:h-80">
+          {shopImageUrl && !heroImageError ? (
+            <img
+              src={shopImageUrl}
+              alt={shop.name}
+              onError={() => setHeroImageError(true)}
+              className="absolute inset-0 h-full w-full object-cover object-center"
+            />
+          ) : (
+            <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#71547a]/25 via-[#ab2f00]/15 to-[#f5f2fb]">
+              <div className="flex flex-col items-center gap-2 text-[#71547a]">
+                <Store className="h-16 w-16 opacity-50" />
+                <span className="text-xs font-semibold uppercase tracking-wider">
+                  Shop image unavailable
+                </span>
+              </div>
+            </div>
+          )}
+
+          <div
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#1b1b21]/90 via-[#1b1b21]/40 to-transparent"
+            aria-hidden="true"
+          />
+          <div
+            className="pointer-events-none absolute inset-0 bg-[#ab2f00]/10 mix-blend-multiply"
+            aria-hidden="true"
+          />
+
+          <div className="relative z-10 w-full p-5 sm:p-6 lg:p-8">
+            <div className="max-w-2xl space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge
+                  className={
+                    shop.isActive === false
+                      ? "border-0 bg-[#ffdad6]/95 px-3 py-1 text-[11px] font-semibold text-[#93000a] hover:bg-[#ffdad6]/95"
+                      : "border-0 bg-white/95 px-3 py-1 text-[11px] font-semibold text-[#1c6938] hover:bg-white/95"
+                  }
+                >
+                  <span
+                    className={`mr-1.5 inline-block h-1.5 w-1.5 rounded-full ${
+                      shop.isActive === false ? "bg-[#ba1a1a]" : "bg-[#1c6938]"
+                    }`}
+                  />
+                  {shop.isActive === false ? "Inactive" : "Active"}
+                </Badge>
+                {locationLabel && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#ffdbd1] backdrop-blur-sm">
+                    <MapPin className="h-3.5 w-3.5" />
+                    {locationLabel}
+                  </span>
+                )}
+              </div>
+
+              <h1 className="font-serif text-2xl font-semibold tracking-tight text-[#fbf8ff] sm:text-[32px] sm:leading-[40px]">
+                {shop.name}
+              </h1>
+
+              <div className="flex flex-col gap-1.5 text-sm text-[#e4e1ea]/90 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-5 sm:gap-y-1.5">
+                <div className="flex items-start gap-1.5">
+                  <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-[#ffdbd1]" />
+                  <span className="leading-relaxed">
+                    {[shop.address, locationLabel].filter(Boolean).join(", ")}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <ChefHat className="h-4 w-4 shrink-0 text-[#ffdbd1]" />
+                  <span>
+                    {items.length} menu item{items.length === 1 ? "" : "s"}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 pt-6 sm:px-6 lg:px-8">
         {deleteMessage && (
           <div
             role="status"
@@ -244,102 +366,6 @@ export default function ShopDetails() {
             {deleteMessage}
           </div>
         )}
-
-        <section className="overflow-hidden rounded-3xl border border-[#e4e1ea] bg-white shadow-sm">
-          <div className="relative min-h-[320px] sm:min-h-[380px]">
-            {shopImageUrl && !heroImageError ? (
-              <img
-                src={shopImageUrl}
-                alt={shop.name}
-                onError={() => setHeroImageError(true)}
-                className="absolute inset-0 h-full w-full object-cover"
-              />
-            ) : (
-              <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#71547a]/25 via-[#ab2f00]/15 to-[#f5f2fb]">
-                <div className="flex flex-col items-center gap-2 text-[#71547a]">
-                  <Store className="h-16 w-16 opacity-50" />
-                  <span className="text-xs font-semibold uppercase tracking-wider">
-                    Shop image unavailable
-                  </span>
-                </div>
-              </div>
-            )}
-
-            <div className="absolute inset-0 bg-gradient-to-t from-[#1b1b21]/85 via-[#1b1b21]/35 to-[#1b1b21]/10" />
-
-            <div className="absolute inset-x-0 bottom-0 p-5 sm:p-7 lg:p-8">
-              <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-                <div className="max-w-3xl space-y-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge
-                      className={
-                        shop.isActive === false
-                          ? "border-0 bg-[#ffdad6]/95 px-3 py-1 text-[11px] font-semibold text-[#93000a] hover:bg-[#ffdad6]/95"
-                          : "border-0 bg-white/95 px-3 py-1 text-[11px] font-semibold text-[#1c6938] hover:bg-white/95"
-                      }
-                    >
-                      <span
-                        className={`mr-1.5 inline-block h-1.5 w-1.5 rounded-full ${
-                          shop.isActive === false ? "bg-[#ba1a1a]" : "bg-[#1c6938]"
-                        }`}
-                      />
-                      {shop.isActive === false ? "Inactive" : "Active"}
-                    </Badge>
-                    {locationLabel && (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#ffdbd1] backdrop-blur-sm">
-                        <MapPin className="h-3.5 w-3.5" />
-                        {locationLabel}
-                      </span>
-                    )}
-                  </div>
-
-                  <h1 className="font-serif text-4xl font-semibold tracking-tight text-white sm:text-5xl">
-                    {shop.name}
-                  </h1>
-
-                  <div className="flex flex-col gap-2 text-sm text-white/90 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-5 sm:gap-y-2">
-                    <div className="flex items-start gap-2">
-                      <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-[#ffdbd1]" />
-                      <span className="leading-relaxed">
-                        {[shop.address, locationLabel].filter(Boolean).join(", ")}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <ChefHat className="h-4 w-4 shrink-0 text-[#ffdbd1]" />
-                      <span>{items.length} menu item{items.length === 1 ? "" : "s"}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    asChild
-                    variant="outline"
-                    className="h-10 rounded-xl border-white/30 bg-white/10 px-4 text-sm font-semibold text-white backdrop-blur-sm hover:bg-white/20 hover:text-white cursor-pointer"
-                  >
-                    <Link to={`/owner/shop/edit/${shop._id}`}>
-                      <Pencil className="h-4 w-4" />
-                      Edit Details
-                    </Link>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      setDeleteError(null);
-                      setDeleteDialogOpen(true);
-                    }}
-                    aria-label={`Delete ${shop.name}`}
-                    className="h-10 rounded-xl border-[#ffdad6]/40 bg-[#ba1a1a]/20 px-4 text-sm font-semibold text-[#ffdad6] backdrop-blur-sm hover:bg-[#ba1a1a]/30 hover:text-white cursor-pointer"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    Delete Shop
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
 
         <section className="rounded-2xl border border-[#e4e1ea] bg-white p-5 shadow-sm sm:p-6">
           <div className="flex flex-col gap-5">

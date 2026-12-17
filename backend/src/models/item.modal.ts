@@ -1,4 +1,5 @@
 import mongoose, { Document } from "mongoose";
+import { ITEM_CATEGORIES, type ItemCategory } from "../constants/categories.js";
 
 export interface IMenuItem extends Document {
   name: string;
@@ -8,18 +9,7 @@ export interface IMenuItem extends Document {
     publicId: string;
   };
   shop: mongoose.Types.ObjectId;
-  category:
-    | "Snacks"
-    | "Main Courses"
-    | "Desserts"
-    | "Pizza"
-    | "Burgers"
-    | "Sandwiches"
-    | "South Indian"
-    | "North Indian"
-    | "Chinese"
-    | "Fast Food"
-    | "Others";
+  category: ItemCategory;
   price: number;
   foodType: "veg" | "non-veg";
   isAvailable: boolean;
@@ -57,19 +47,7 @@ const itemSchema = new mongoose.Schema<IMenuItem>(
 
     category: {
       type: String,
-      enum: [
-        "Snacks",
-        "Main Courses",
-        "Desserts",
-        "Pizza",
-        "Burgers",
-        "Sandwiches",
-        "South Indian",
-        "North Indian",
-        "Chinese",
-        "Fast Food",
-        "Others",
-      ],
+      enum: [...ITEM_CATEGORIES],
       required: true,
     },
 
